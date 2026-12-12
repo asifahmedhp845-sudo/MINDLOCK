@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="MINDLOCK is a first-person 3D puzzle adventure. Nothing is what it seems.">
+  <meta name="theme-color" content="#0c0d10">
+  <meta name="color-scheme" content="dark">
+  <title>MINDLOCK — Nothing Is What It Seems</title>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c0d10'/%3E%3Ccircle cx='16' cy='13' r='6' fill='none' stroke='%23c2a66b' stroke-width='2.5'/%3E%3Cpath d='M14 17h4l2 9h-8z' fill='%23c2a66b'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Marcellus&display=swap">
+  <link rel="stylesheet" href="./style.css">
+
+  <script type="module" src="./js/main.js"></script>
+</head>
+<body data-project="MINDLOCK-V1">
+  <!--
+    Integration contract for MINDLOCK-V1
+    - Screens, panels and modals are shown or hidden only with the "hidden" attribute.
+    - style.css must include: [hidden] { display: none !important; }
+    - scene.js appends its canvas to #game-container and imports Three.js itself.
+  -->
+
+  <noscript>
+    <p class="noscript-message">MINDLOCK needs JavaScript. Enable it in your browser, then reload this page.</p>
+  </noscript>
+
+  <!-- Loading screen -->
+  <div id="loading-screen" class="screen loading-screen" role="status" aria-live="polite">
+    <div class="screen-content">
+      <svg class="brand-mark" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+        <circle class="brand-ring" cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <circle cx="60" cy="50" r="15" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M54 63h12l7 27H47z" fill="currentColor"/>
+      </svg>
+      <p class="brand-title">MINDLOCK</p>
+      <p class="brand-tagline">Nothing is what it seems.</p>
+      <progress id="loading-progress" class="loading-progress" max="100" value="0" aria-label="Loading progress"></progress>
+      <p id="loading-status" class="loading-status">Opening the archive…</p>
+    </div>
+  </div>
+
+  <main id="app">
+
+    <!-- Main menu -->
+    <section id="main-menu" class="screen main-menu" aria-labelledby="menu-title" hidden>
+      <div class="screen-content">
+        <header class="menu-header">
+          <h1 id="menu-title" class="brand-title">MINDLOCK</h1>
+          <p class="brand-tagline">Nothing is what it seems.</p>
+        </header>
+
+        <nav class="menu-actions" aria-label="Main menu">
+          <button type="button" id="new-game-button" class="button button-primary">New Game</button>
+          <button type="button" id="continue-button" class="button" disabled>Continue</button>
+          <button type="button" id="settings-button" class="button">Settings</button>
+          <button type="button" id="credits-button" class="button">Credits</button>
+        </nav>
+
+        <p id="save-summary" class="save-summary">No saved progress yet.</p>
+      </div>
+    </section>
+
+    <!-- Game screen -->
+    <section id="game-screen" class="game-screen" aria-label="Game" hidden>
+
+      <div id="game-container" class="game-container" role="application" tabindex="0"
+           aria-label="3D game view. Move with W, A, S and D. Press E to interact."></div>
+
+      <!-- Heads-up display -->
+      <div id="hud" class="hud">
+        <header class="hud-top">
+          <div class="hud-location">
+            <p id="chapter-name" class="chapter-name">The Mind Archive</p>
+            <h2 id="room-name" class="room-name">The First Room</h2>
+            <p class="room-progress">
+              <span id="room-number">Room 1 of 3</span>
+              <span id="puzzle-progress">0 of 10 puzzles solved</span>
+            </p>
+            <progress id="chapter-progress" class="chapter-progress" max="10" value="0" aria-label="Chapter progress"></progress>
+          </div>
+
+          <div class="hud-actions">
+            <button type="button" id="puzzle-toggle-button" class="button button-compact"
+                    aria-controls="puzzle-panel" aria-expanded="false">Puzzle</button>
+            <button type="button" id="hint-toggle-button" class="button button-compact"
+                    aria-controls="hint-panel" aria-expanded="false">Hints</button>
+            <button type="button" id="pause-button" class="button button-compact" aria-label="Pause game">Pause</button>
+          </div>
+        </header>
+
+        <p id="objective-text" class="objective-text" aria-live="polite">Look around the room.</p>
+
+        <div id="crosshair" class="crosshair" aria-hidden="true"></div>
+
+        <div id="interaction-prompt" class="interaction-prompt" role="status" aria-live="polite" hidden>
+          <kbd id="interaction-key" class="interaction-key">E</kbd>
+          <span id="interaction-text">Interact</span>
+        </div>
+
+        <button type="button" id="pointer-lock-button" class="button pointer-lock-button" hidden>
+          Click to look around
+        </button>
+      </div>
+
+      <!-- Puzzle information panel -->
+      <aside id="puzzle-panel" class="side-panel puzzle-panel" aria-labelledby="puzzle-title" hidden>
+        <header class="panel-header">
+          <div>
+            <h2 id="puzzle-title" class="panel-title">No puzzle selected</h2>
+            <p id="puzzle-category" class="panel-subtitle"></p>
+          </div>
+          <button type="button" id="puzzle-close-button" class="button button-icon" aria-label="Close puzzle panel">&times;</button>
+        </header>
+
+        <div class="panel-body">
+          <p id="puzzle-objective" class="puzzle-objective">Examine an object to begin.</p>
+          <p id="puzzle-description" class="puzzle-description"></p>
+          <ul id="puzzle-clues" class="puzzle-clues" aria-label="Discovered clues"></ul>
+          <div id="puzzle-controls" class="puzzle-controls"></div>
+          <p id="puzzle-feedback" class="puzzle-feedback" role="status" aria-live="polite"></p>
+        </div>
+
+        <footer class="panel-footer">
+          <button type="button" id="puzzle-reset-button" class="button" hidden>Reset puzzle</button>
+          <button type="button" id="puzzle-submit-button" class="button button-primary" hidden>Check answer</button>
+        </footer>
+      </aside>
+
+      <!-- Three-stage hint panel -->
+      <aside id="hint-panel" class="side-panel hint-panel" aria-labelledby="hint-title" hidden>
+        <header class="panel-header">
+          <div>
+            <h2 id="hint-title" class="panel-title">Hints</h2>
+            <p id="hint-puzzle-name" class="panel-subtitle"></p>
+          </div>
+          <button type="button" id="hint-close-button" class="button button-icon" aria-label="Close hint panel">&times;</button>
+        </header>
+
+        <ol class="hint-list" aria-live="polite">
+          <li id="hint-stage-1" class="hint-stage" data-hint-stage="1">
+            <h3>Gentle nudge</h3>
+            <p id="hint-text-1" class="hint-text">Not revealed yet.</p>
+          </li>
+          <li id="hint-stage-2" class="hint-stage" data-hint-stage="2">
+            <h3>Where to look</h3>
+            <p id="hint-text-2" class="hint-text">Not revealed yet.</p>
+          </li>
+          <li id="hint-stage-3" class="hint-stage" data-hint-stage="3">
+            <h3>Strong clue</h3>
+            <p id="hint-text-3" class="hint-text">Not revealed yet.</p>
+          </li>
+        </ol>
+
+        <footer class="panel-footer">
+          <button type="button" id="reveal-hint-button" class="button button-primary">Reveal next hint</button>
+        </footer>
+      </aside>
+
+      <!-- Mobile controls: revealed by ui.js on touch devices -->
+      <div id="mobile-controls" class="mobile-controls" hidden>
+        <div id="joystick-zone" class="joystick-zone" role="group" aria-label="Movement joystick">
+          <div id="joystick-base" class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+        </div>
+        <button type="button" id="mobile-interact-button" class="button mobile-interact-button"
+                aria-label="Interact with object" disabled>Interact</button>
+      </div>
+    </section>
+
+    <!-- Pause menu -->
+    <div id="pause-menu" class="modal" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+      <div class="modal-card">
+        <h2 id="pause-title">Paused</h2>
+        <p>Your solved puzzles are saved in this browser.</p>
+        <div class="modal-actions modal-actions-stacked">
+          <button type="button" id="resume-button" class="button button-primary">Resume</button>
+          <button type="button" id="pause-settings-button" class="button">Settings</button>
+          <button type="button" id="restart-button" class="button button-danger">Restart chapter</button>
+          <button type="button" id="main-menu-button" class="button">Return to main menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="settings-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+      <div class="modal-card">
+        <h2 id="settings-title">Settings</h2>
+
+        <div class="setting-row">
+          <label for="sensitivity-slider">Camera sensitivity</label>
+          <input type="range" id="sensitivity-slider" min="0.2" max="2" step="0.1" value="1">
+          <output id="sensitivity-value" for="sensitivity-slider">1.0</output>
+        </div>
+
+        <label class="setting-row setting-toggle" for="invert-look-toggle">
+          <span>Invert vertical look</span>
+          <input type="checkbox" id="invert-look-toggle">
+        </label>
+
+        <label class="setting-row setting-toggle" for="shadows-toggle">
+          <span>Shadows</span>
+          <input type="checkbox" id="shadows-toggle" checked>
+        </label>
+
+        <label class="setting-row setting-toggle" for="particles-toggle">
+          <span>Atmospheric particles</span>
+          <input type="checkbox" id="particles-toggle" checked>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" id="settings-close-button" class="button button-primary">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Credits -->
+    <div id="credits-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>
+      <div class="modal-card">
+        <h2 id="credits-title">Credits</h2>
+        <p>MINDLOCK is a single-player puzzle adventure set in the Mind Archive.</p>
+        <p>Built with HTML, CSS, JavaScript and Three.js.</p>
+        <p>Typefaces: Marcellus and Jost, served by Google Fonts.</p>
+        <div class="modal-actions">
+          <button type="button" id="credits-close-button" class="button button-primary">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Restart / new game confirmation -->
+    <div id="restart-modal" class="modal" role="alertdialog" aria-modal="true"
+         aria-labelledby="restart-title" aria-describedby="restart-description" hidden>
+      <div class="modal-card">
+        <h2 id="restart-title">Restart the chapter?</h2>
+        <p id="restart-description">This erases your saved puzzle progress. You can't undo it.</p>
+        <div class="modal-actions">
+          <button type="button" id="restart-cancel-button" class="button">Keep progress</button>
+          <button type="button" id="restart-confirm-button" class="button button-danger">Erase and restart</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory screen -->
+    <section id="victory-screen" class="screen victory-screen" aria-labelledby="victory-title" hidden>
+      <div class="screen-content">
+        <h2 id="victory-title" class="brand-title">Archive unlocked</h2>
+        <p class="brand-tagline">You solved The Mind Archive.</p>
+
+        <dl class="victory-stats">
+          <div>
+            <dt>Puzzles solved</dt>
+            <dd id="victory-puzzles">10 of 10</dd>
+          </div>
+          <div>
+            <dt>Hints used</dt>
+            <dd id="victory-hints">0</dd>
+          </div>
+          <div>
+            <dt>Time played</dt>
+            <dd id="victory-time">0:00</dd>
+          </div>
+        </dl>
+
+        <div class="menu-actions">
+          <button type="button" id="victory-menu-button" class="button button-primary">Return to main menu</button>
+          <button type="button" id="victory-restart-button" class="button">Play again</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Notifications -->
+  <div id="notification-container" class="notification-container" role="status" aria-live="polite"></div>
+
+  <!-- Error message -->
+  <div id="error-container" class="error-container" role="alert" hidden>
+    <p id="error-message">Something went wrong. Reload the page to try again.</p>
+    <button type="button" id="error-dismiss-button" class="button button-compact">Dismiss</button>
+  </div>
+</body>
+</html>
